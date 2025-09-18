@@ -573,3 +573,182 @@
       font-size: 0.75rem;
     }
   }
+
+  .sl-sobe-carousel {
+    position: relative;
+    width: 100%;
+    visibility: visible;
+  }
+  
+  .sl-sobe-carousel-header {
+    font-size: 0;
+    line-height: normal;
+  }
+  
+  .sl-sobe-carousel-header > h2 {
+    display: inline-block;
+    line-height: normal;
+    font-size: calc(0.8vw + 10px);
+    padding: 0;
+    color: #1f2937;
+  }
+  
+  @media (max-width: 1000px) {
+    .sl-sobe-carousel-header > h2 {
+      font-size: 18px !important;
+    }
+  }
+  
+  @media (min-width: 1500px) {
+    .sl-sobe-carousel-header > h2 {
+      font-size: 22px !important;
+    }
+  }
+  
+  .sl-sobe-carousel-viewport-container {
+    position: relative;
+    width: 100%;
+  }
+  
+  .sl-sobe-carousel-nav {
+    position: absolute;
+    height: 0;
+    top: 50%;
+    width: 100%;
+    z-index: 3;
+  }
+  
+  .sl-sobe-carousel-nav > button {
+    background-color: #fff;
+    border: none;
+    box-shadow: 2px 0px 10px 2px rgba(0, 0, 0, 0.2);
+    height: 100px;
+    width: 45px;
+    font-size: 25px;
+    position: absolute;
+    text-align: center;
+    outline: none;
+    transform: translateY(-50%);
+  }
+  
+  .sl-sobe-carousel-nav > button:hover {
+    cursor: pointer;
+    background-color: #f3f4f6;
+  }
+  
+  .sl-sobe-carousel-goto-prevpage {
+    left: 0;
+  }
+  
+  .sl-sobe-carousel-goto-nextpage {
+    right: 0;
+  }
+  
+  .sl-sobe-carousel-viewport {
+    overflow-x: auto;
+    scroll-behavior: smooth;
+    width: 100%;
+  }
+  
+  .sl-sobe-carousel-viewport-row {
+    display: flex;
+    flex-wrap: nowrap;
+  }
+  
+  .sl-sobe-carousel-viewport-row-inner {
+    display: flex;
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    gap: 1rem;
+  }
+  
+  .sl-sobe-carousel-sub-card {
+    flex: 0 0 auto;
+    width: 200px;
+  }
+  
+  .sl-sobe-carousel-sub-card-link {
+    text-decoration: none;
+    color: inherit;
+    display: block;
+  }
+  
+  .sl-sobe-carousel-sub-card-image {
+    width: 100%;
+    height: 150px;
+  }
+  
+  .grid-container {
+    width: 100%;
+    height: 100%;
+  }
+  
+  .a-dynamic-image.sl-sobe-carousel-sub-card-img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: cover;
+  }
+  
+  .sl-sobe-carousel-sub-card-link .deal-title {
+    font-size: 1rem;
+    font-weight: 500;
+    color: #1f2937;
+    margin: 0.5rem 0;
+  }
+  
+  .sl-sobe-carousel-sub-card-link .deal-price {
+    font-size: 0.875rem;
+    color: #2563eb;
+    font-weight: 600;
+  }
+  
+  .sl-sobe-carousel-scrollbar {
+    padding-top: 5px;
+    position: relative;
+    height: 0;
+    margin-bottom: -5px;
+    width: 100%;
+  }
+  
+  .sl-sobe-carousel-scroller {
+    cursor: pointer;
+    border-radius: 6px;
+    height: 6px;
+    background-color: #aaa;
+    display: inline-block;
+    position: absolute;
+    transition: left 0.1s;
+    -webkit-user-select: none;
+    -moz-user-select: none;
+    -ms-user-select: none;
+    user-select: none;
+  }
+  
+  .scrolling .sl-sobe-carousel-scroller,
+  .sl-sobe-carousel-scroller:hover {
+    background-color: #888;
+  }
+  
+  .no-data {
+    color: #6b7280;
+    font-size: 1rem;
+    text-align: center;
+    width: 100%;
+  }
+  
+  @media (max-width: 768px) {
+    .sl-sobe-carousel-sub-card {
+      width: 150px;
+    }
+  
+    .sl-sobe-carousel-sub-card-image {
+      height: 120px;
+    }
+  
+    .sl-sobe-carousel-nav > button {
+      height: 80px;
+      width: 35px;
+      font-size: 20px;
+    }
+  }

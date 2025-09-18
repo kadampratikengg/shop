@@ -17,12 +17,17 @@ const UserDashboard = () => {
   const [recentViews, setRecentViews] = useState([]);
   const { token } = useAuth();
   const navigate = useNavigate();
-  const dealScrollRef = useRef(null);
+  const scrollRefs = {
+    specialDeals: useRef(null),
+    topDeals: useRef(null),
+    topProducts: useRef(null),
+    recentViews: useRef(null)
+  };
 
   useEffect(() => {
     const fetchOffers = async () => {
       try {
-        const res = await axios.get('https://api.example.com/offers');
+        const res = await axios.get(`${process.env.REACT_APP_API_URL}/products/Offers`);
         setOffers(res.data);
       } catch (err) {
         toast.error('Failed to fetch offers');
@@ -31,7 +36,7 @@ const UserDashboard = () => {
 
     const fetchSpecialDeals = async () => {
       try {
-        const res = await axios.get('https://api.example.com/special-deals');
+        const res = await axios.get(`${process.env.REACT_APP_API_URL}/products/Special Deals`);
         setSpecialDeals(res.data);
       } catch (err) {
         toast.error('Failed to fetch special deals');
@@ -40,7 +45,7 @@ const UserDashboard = () => {
 
     const fetchTopDeals = async () => {
       try {
-        const res = await axios.get('https://api.example.com/top-deals');
+        const res = await axios.get(`${process.env.REACT_APP_API_URL}/products/Top Deals`);
         setTopDeals(res.data);
       } catch (err) {
         toast.error('Failed to fetch top deals');
@@ -49,7 +54,7 @@ const UserDashboard = () => {
 
     const fetchTopProducts = async () => {
       try {
-        const res = await axios.get('https://api.example.com/top-products');
+        const res = await axios.get(`${process.env.REACT_APP_API_URL}/products/Top Products`);
         setTopProducts(res.data);
       } catch (err) {
         toast.error('Failed to fetch top products');
@@ -58,7 +63,7 @@ const UserDashboard = () => {
 
     const fetchRecentViews = async () => {
       try {
-        const res = await axios.get('https://api.example.com/recent-views', {
+        const res = await axios.get(`${process.env.REACT_APP_API_URL}/products/Recent Views`, {
           headers: { Authorization: `Bearer ${token}` }
         });
         setRecentViews(res.data);
@@ -86,7 +91,7 @@ const UserDashboard = () => {
 
   const handleSearch = async (query) => {
     try {
-      await axios.get(`https://api.example.com/search?q=${query}`, {
+      await axios.get(`${process.env.REACT_APP_API_URL}/search?q=${query}`, {
         headers: { 'Content-Type': 'application/json' }
       });
       toast.success(`Search results for: ${query}`);
@@ -109,12 +114,92 @@ const UserDashboard = () => {
     }
   };
 
-  const scrollDeals = (direction) => {
-    if (dealScrollRef.current) {
+  const scrollSection = (section, direction) => {
+    const ref = scrollRefs[section].current;
+    if (ref) {
       const scrollAmount = direction === 'left' ? -300 : 300;
-      dealScrollRef.current.scrollBy({ left: scrollAmount, behavior: 'smooth' });
+      ref.scrollBy({ left: scrollAmount, behavior: 'smooth' });
     }
   };
+
+  const renderCarousel = (sectionName, items, ref, dataKey) => (
+    <div className="user-info-container">
+      <div className="sl-sobe-carousel scrollable">
+        <div className="sl-sobe-carousel-header">
+          <h2>{sectionName}</h2>
+        </div>
+        <div className="sl-sobe-carousel-viewport-container">
+          <div className="sl-sobe-carousel-nav">
+            <button
+              className="sl-sobe-carousel-goto-prevpage"
+              onClick={() => scrollSection(dataKey, 'left')}
+              aria-hidden="true"
+              tabIndex="-1"
+            >
+              ❮
+            </button>
+            <button
+              className="sl-sobe-carousel-goto-nextpage"
+              onClick={() => scrollSection(dataKey, 'right')}
+              aria-hidden="true"
+              tabIndex="-1"
+            >
+              ❯
+            </button>
+          </div>
+          <div className="sl-sobe-carousel-viewport" ref={ref}>
+            <div className="sl-sobe-carousel-viewport-row">
+              <ol className="sl-sobe-carousel-viewport-row-inner">
+                {items.length > 0 ? (
+                  items.map((item, index) => (
+                    <li
+                      key={`${dataKey}_${index}`}
+                      className="sl-sobe-carousel-sub-card"
+                    >
+                      <a
+                        href={item.link || `/product/${item._id}`}
+                        className="sl-sobe-carousel-sub-card-link"
+                        aria-label={item.productName}
+                      >
+                        <div className="sl-sobe-carousel-sub-card-image">
+                          <div className="grid-container">
+                            {(item.media && (item.media.includes('.mp4') || item.media.includes('.webm'))) ? (
+                              <video
+                                src={item.media}
+                                className="a-dynamic-image sl-sobe-carousel-sub-card-img"
+                                style={{ maxWidth: '100%', maxHeight: '100%' }}
+                                muted
+                                autoPlay
+                                loop
+                              />
+                            ) : (
+                              <img
+                                src={item.media || 'https://via.placeholder.com/200'}
+                                alt={item.productName}
+                                className="a-dynamic-image sl-sobe-carousel-sub-card-img"
+                                style={{ maxWidth: '100%', maxHeight: '100%' }}
+                              />
+                            )}
+                          </div>
+                        </div>
+                        <h3 className="deal-title">{item.productName}</h3>
+                        <p className="deal-price">₹{item.finalPrice}</p>
+                      </a>
+                    </li>
+                  ))
+                ) : (
+                  <p className="no-data">No {sectionName.toLowerCase()} available</p>
+                )}
+              </ol>
+            </div>
+          </div>
+        </div>
+        <div className="sl-sobe-carousel-scrollbar">
+          <div className="sl-sobe-carousel-scroller" style={{ left: '0px' }}></div>
+        </div>
+      </div>
+    </div>
+  );
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -125,13 +210,25 @@ const UserDashboard = () => {
             <div className="offer-scroller-inner">
               {offers.length > 0 ? (
                 offers.map((offer, index) => (
-                  <img
-                    key={index}
-                    src={offer.image || 'https://via.placeholder.com/1200x400'}
-                    alt={offer.title || 'Offer'}
-                    className="offer-image"
-                    onClick={() => navigate(`/offer/${offer.id}`)}
-                  />
+                  <div key={index} className="offer-image-container">
+                    {(offer.media && (offer.media.includes('.mp4') || offer.media.includes('.webm'))) ? (
+                      <video
+                        src={offer.media}
+                        className="offer-image"
+                        muted
+                        autoPlay
+                        loop
+                        onClick={() => navigate(`/offer/${offer._id}`)}
+                      />
+                    ) : (
+                      <img
+                        src={offer.media || 'https://via.placeholder.com/1200x400'}
+                        alt={offer.productName || 'Offer'}
+                        className="offer-image"
+                        onClick={() => navigate(`/offer/${offer._id}`)}
+                      />
+                    )}
+                  </div>
                 ))
               ) : (
                 <img
@@ -144,113 +241,10 @@ const UserDashboard = () => {
           </div>
         </div>
 
-        <div className="user-info-container">
-          <h2 className="section-title">Special Deals</h2>
-          <div className="special-deals-container">
-            <button className="scroll-button left" onClick={() => scrollDeals('left')}>
-              &larr;
-            </button>
-            <div className="special-deals" ref={dealScrollRef}>
-              {specialDeals.length > 0 ? (
-                specialDeals.map((deal) => (
-                  <div
-                    key={deal.id}
-                    className="deal-card"
-                    onClick={() => navigate(`/deal/${deal.id}`)}
-                  >
-                    <img
-                      src={deal.image || 'https://via.placeholder.com/200'}
-                      alt={deal.title}
-                      className="deal-image"
-                    />
-                    <h3 className="deal-title">{deal.title}</h3>
-                    <p className="deal-price">₹{deal.price}</p>
-                  </div>
-                ))
-              ) : (
-                <p className="no-data">No special deals available</p>
-              )}
-            </div>
-            <button className="scroll-button right" onClick={() => scrollDeals('right')}>
-              &rarr;
-            </button>
-          </div>
-        </div>
-
-        <div className="user-info-container">
-          <h2 className="section-title">Top Deals</h2>
-          <div className="grid">
-            {topDeals.length > 0 ? (
-              topDeals.map((deal) => (
-                <div
-                  key={deal.id}
-                  className="deal-card"
-                  onClick={() => navigate(`/deal/${deal.id}`)}
-                >
-                  <img
-                    src={deal.image || 'https://via.placeholder.com/200'}
-                    alt={deal.title}
-                    className="deal-image"
-                  />
-                  <h3 className="deal-title">{deal.title}</h3>
-                  <p className="deal-price">₹{deal.price}</p>
-                </div>
-              ))
-            ) : (
-              <p className="no-data">No top deals available</p>
-            )}
-          </div>
-        </div>
-
-        <div className="user-info-container">
-          <h2 className="section-title">Top Products</h2>
-          <div className="grid">
-            {topProducts.length > 0 ? (
-              topProducts.map((product) => (
-                <div
-                  key={product.id}
-                  className="product-card"
-                  onClick={() => navigate(`/product/${product.id}`)}
-                >
-                  <img
-                    src={product.image || 'https://via.placeholder.com/200'}
-                    alt={product.title}
-                    className="product-image"
-                  />
-                  <h3 className="product-title">{product.title}</h3>
-                  <p className="product-price">₹{product.price}</p>
-                </div>
-              ))
-            ) : (
-              <p className="no-data">No top products available</p>
-            )}
-          </div>
-        </div>
-
-        <div className="user-info-container">
-          <h2 className="section-title">Recent Views</h2>
-          <div className="grid">
-            {recentViews.length > 0 ? (
-              recentViews.map((item) => (
-                <div
-                  key={item.id}
-                  className="product-card"
-                  onClick={() => navigate(`/product/${item.id}`)}
-                >
-                  <img
-                    src={item.image || 'https://via.placeholder.com/200'}
-                    alt={item.title}
-                    className="product-image"
-                  />
-                  <h3 className="product-title">{item.title}</h3>
-                  <p className="product-price">₹{item.price}</p>
-                </div>
-              ))
-            ) : (
-              <p className="no-data">No recent views available</p>
-            )}
-          </div>
-        </div>
+        {renderCarousel('Special Deals', specialDeals, scrollRefs.specialDeals, 'specialDeals')}
+        {renderCarousel('Top Deals', topDeals, scrollRefs.topDeals, 'topDeals')}
+        {renderCarousel('Top Products', topProducts, scrollRefs.topProducts, 'topProducts')}
+        {renderCarousel('Recent Views', recentViews, scrollRefs.recentViews, 'recentViews')}
       </div>
 
       <Footer />
