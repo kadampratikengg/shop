@@ -3,6 +3,7 @@ import Sidebar from './Sidebar';
 import axios from 'axios';
 import { toast, ToastContainer } from 'react-toastify';
 import * as XLSX from 'xlsx';
+import { FaEdit, FaTrash } from 'react-icons/fa';
 import 'react-toastify/dist/ReactToastify.css';
 import '../../context/admin/styles.css';
 
@@ -23,7 +24,6 @@ const AddProduct = () => {
   const [finalPrice, setFinalPrice] = useState(0);
   const [media, setMedia] = useState(null);
   const [mediaPreview, setMediaPreview] = useState(null);
-  const [link, setLink] = useState('');
   const [error, setError] = useState(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [products, setProducts] = useState([]);
@@ -66,23 +66,20 @@ const AddProduct = () => {
   }, []);
 
   useEffect(() => {
-    if (mrp && gst && discount) {
+    if (mrp && discount) {
       const mrpNum = parseFloat(mrp) || 0;
-      const gstNum = parseFloat(gst) || 0;
       const discountNum = parseFloat(discount) || 0;
-      const basePrice = mrpNum - (mrpNum * discountNum) / 100;
-      const gstAmount = (basePrice * gstNum) / 100;
-      const totalPrice = basePrice + gstAmount + (isPaidDelivery ? parseFloat(deliveryCharge) || 0 : 0);
-      if (totalPrice <= mrpNum) {
+      const totalPrice = mrpNum - (mrpNum * discountNum) / 100;
+      if (totalPrice >= 0) {
         setFinalPrice(totalPrice.toFixed(2));
       } else {
-        setError('Final price cannot be greater than MRP');
+        setError('Final price cannot be negative');
         setFinalPrice(0);
       }
     } else {
       setFinalPrice(0);
     }
-  }, [mrp, gst, discount, isPaidDelivery, deliveryCharge]);
+  }, [mrp, discount]);
 
   const handleFileChange = (e) => {
     const file = e.target.files[0];
@@ -101,9 +98,9 @@ const AddProduct = () => {
     e.preventDefault();
     setError(null);
 
-    if (parseFloat(finalPrice) > parseFloat(mrp)) {
-      setError('Final price cannot be greater than MRP');
-      toast.error('Final price cannot be greater than MRP');
+    if (parseFloat(finalPrice) < 0) {
+      setError('Final price cannot be negative');
+      toast.error('Final price cannot be negative');
       return;
     }
 
@@ -120,23 +117,24 @@ const AddProduct = () => {
     formData.append('deliveryCharge', isPaidDelivery ? deliveryCharge : 0);
     formData.append('discount', discount);
     formData.append('finalPrice', finalPrice);
-    formData.append('link', link);
     if (media) formData.append('media', media);
 
     try {
+      let response;
       if (editingProduct) {
-        await axios.put(`${process.env.REACT_APP_API_URL}/products/${editingProduct._id}`, formData, {
+        response = await axios.put(`${process.env.REACT_APP_API_URL}/products/${editingProduct._id}`, formData, {
           headers: { 'Content-Type': 'multipart/form-data' }
         });
         toast.success('Product updated successfully');
+        setProducts(products.map(p => p._id === editingProduct._id ? response.data : p));
       } else {
-        const response = await axios.post(`${process.env.REACT_APP_API_URL}/products`, formData, {
+        response = await axios.post(`${process.env.REACT_APP_API_URL}/products`, formData, {
           headers: { 'Content-Type': 'multipart/form-data' }
         });
         setProducts([...products, response.data]);
-        if (response.data.media) {
-          setUploadedImages([...uploadedImages, { id: response.data._id, url: response.data.media }]);
-        }
+      }
+      if (response.data.media) {
+        setUploadedImages([...uploadedImages, { id: response.data._id, url: response.data.media }]);
       }
       resetForm();
       setIsFormOpen(false);
@@ -159,7 +157,6 @@ const AddProduct = () => {
     setDeliveryCharge(product.deliveryCharge);
     setDiscount(product.discount);
     setFinalPrice(product.finalPrice);
-    setLink(product.link);
     setMedia(null);
     setMediaPreview(product.media);
     setIsFormOpen(true);
@@ -192,24 +189,23 @@ const AddProduct = () => {
     setFinalPrice(0);
     setMedia(null);
     setMediaPreview(null);
-    setLink('');
-    setError(null);
     setEditingProduct(null);
   };
 
   const handleDownloadExcel = () => {
-    const worksheet = XLSX.utils.json_to_sheet(products.map(product => ({
+    const data = products.map(product => ({
       'Product Name': product.productName,
       Category: product.category,
       Subcategory: product.subcategory,
-      MRP: product.mrp,
-      GST: product.gst,
+      'MRP (₹)': product.mrp,
+      'GST (%)': product.gst,
       Quantity: product.quantity,
-      'Final Price': product.finalPrice,
-      'Delivery Charge': product.isPaidDelivery ? product.deliveryCharge : 0,
-      Discount: product.discount,
-      Link: product.link
-    })));
+      'Final Price (₹)': product.finalPrice,
+      'Delivery Charge (₹)': product.isPaidDelivery ? product.deliveryCharge : 0,
+      'Discount (%)': product.discount,
+      'Link': product.link
+    }));
+    const worksheet = XLSX.utils.json_to_sheet(data);
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, 'Products');
     XLSX.writeFile(workbook, 'products.xlsx');
@@ -218,7 +214,13 @@ const AddProduct = () => {
   const filteredProducts = products.filter(product =>
     product.productName.toLowerCase().includes(searchQuery.toLowerCase()) ||
     product.category.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    product.subcategory.toLowerCase().includes(searchQuery.toLowerCase())
+    product.subcategory.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    product.mrp.toString().includes(searchQuery) ||
+    product.finalPrice.toString().includes(searchQuery) ||
+    product.gst.toString().includes(searchQuery) ||
+    product.quantity.toString().includes(searchQuery) ||
+    product.discount.toString().includes(searchQuery) ||
+    product.link.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
   return (
@@ -227,33 +229,49 @@ const AddProduct = () => {
         isMinimized={isMinimized}
         setIsMinimized={setIsMinimized}
         sidebarTextColor={sidebarTextColor}
-  />
+      />
       <div
-        className={`flex-grow p-6 transition-all duration-300 w-full 
-          ${isMinimized ? 'content-shift-collapsed' : 'content-shift-expanded'}`}
+        className={`flex-grow p-4 sm:p-6 transition-all duration-300 w-full ${
+          isMinimized ? 'content-shift-collapsed' : 'content-shift-expanded'
+        }`}
       >
-        <div className="flex justify-between items-center mb-6">
-          <h1 className="text-2xl font-bold text-gray-700">Add Product</h1>
+        <div className="header-container flex justify-between items-center mb-6">
+          <h1 className="text-xl sm:text-2xl font-bold text-gray-700">Add Product</h1>
           <button
             onClick={() => setIsFormOpen(true)}
-            className={`bg-${sidebarTextColor} text-white p-3 rounded-md hover:bg-${
+            className={`btn btn-primary bg-${sidebarTextColor} text-white hover:bg-${
               sidebarTextColor.replace('-500', '-600') || 'gray-800'
-            } focus:outline-none focus:ring-2 focus:ring-${sidebarTextColor} transition duration-200`}
+            } transition`}
           >
-            Add Product
+            Add New Product
           </button>
+        </div>
+
+        <div className="search-container flex flex-col sm:flex-row sm:items-center gap-2 mb-6">
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search products, prices, link, etc..."
+            className="search-input flex-grow p-2 border border-gray-300 rounded-md"
+          />
+          <span
+            onClick={handleDownloadExcel}
+            className="download-link text-teal-500 hover:text-teal-600 cursor-pointer text-sm sm:text-base"
+          >
+            Click to Download Excel
+          </span>
         </div>
 
         {isFormOpen && (
           <div className="modal-overlay">
-            <div className="modal-content w-3/4 max-w-4xl mx-auto">
-              <h2 className="text-2xl font-semibold mb-6 text-gray-700">
-                {editingProduct ? 'Edit Product' : 'Add Product'}
+            <div className="modal-content w-full sm:w-3/4 max-w-4xl mx-auto">
+              <h2 className="text-xl sm:text-2xl font-semibold mb-6 text-gray-700">
+                {editingProduct ? 'Edit Product' : 'Add New Product'}
               </h2>
               {error && <p className="text-red-500 mb-4">{error}</p>}
-              <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="space-y-4">
-                  <h3 className="text-lg font-semibold text-gray-700">Product Details</h3>
+              <form onSubmit={handleSubmit} className="form-grid grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
+                <div className="form-column">
                   <div>
                     <label className="block text-gray-700 mb-2 font-medium">Category</label>
                     <select
@@ -265,9 +283,11 @@ const AddProduct = () => {
                       className="w-full p-2 border border-gray-300 rounded-md focus:ring-teal-500 focus:border-teal-500"
                       required
                     >
-                      <option value="">Select Category</option>
+                      <option value="" disabled>Select a category</option>
                       {categories.map((cat) => (
-                        <option key={cat.name} value={cat.name}>{cat.name}</option>
+                        <option key={cat._id} value={cat.name}>
+                          {cat.name}
+                        </option>
                       ))}
                     </select>
                   </div>
@@ -277,13 +297,15 @@ const AddProduct = () => {
                       value={subcategory}
                       onChange={(e) => setSubcategory(e.target.value)}
                       className="w-full p-2 border border-gray-300 rounded-md focus:ring-teal-500 focus:border-teal-500"
-                      required
                       disabled={!category}
                     >
-                      <option value="">Select Subcategory</option>
-                      {category &&
-                        categories.find((cat) => cat.name === category)?.subcategories.map((sub) => (
-                          <option key={sub} value={sub}>{sub}</option>
+                      <option value="" disabled>Select a subcategory</option>
+                      {categories
+                        .find((cat) => cat.name === category)?.subcategories
+                        .map((sub) => (
+                          <option key={sub} value={sub}>
+                            {sub}
+                          </option>
                         ))}
                     </select>
                   </div>
@@ -310,22 +332,7 @@ const AddProduct = () => {
                     />
                   </div>
                   <div>
-                    <label className="block text-gray-700 mb-2 font-medium">Product Link</label>
-                    <input
-                      type="url"
-                      value={link}
-                      onChange={(e) => setLink(e.target.value)}
-                      placeholder="Enter product link"
-                      className="w-full p-2 border border-gray-300 rounded-md focus:ring-teal-500 focus:border-teal-500"
-                      required
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-4">
-                  <h3 className="text-lg font-semibold text-gray-700">Pricing & Media</h3>
-                  <div>
-                    <label className="block text-gray-700 mb-2 font-medium">Product MRP (₹)</label>
+                    <label className="block text-gray-700 mb-2 font-medium">MRP (₹, Inclusive of GST)</label>
                     <input
                       type="number"
                       value={mrp}
@@ -337,6 +344,8 @@ const AddProduct = () => {
                       required
                     />
                   </div>
+                </div>
+                <div className="form-column">
                   <div>
                     <label className="block text-gray-700 mb-2 font-medium">GST (%)</label>
                     <input
@@ -346,6 +355,7 @@ const AddProduct = () => {
                       placeholder="Enter GST percentage"
                       className="w-full p-2 border border-gray-300 rounded-md focus:ring-teal-500 focus:border-teal-500"
                       min="0"
+                      max="100"
                       step="0.01"
                       required
                     />
@@ -404,7 +414,7 @@ const AddProduct = () => {
                     />
                   </div>
                   <div>
-                    <label className="block text-gray-700 mb-2 font-medium">Final Price (₹)</label>
+                    <label className="block text-gray-700 mb-2 font-medium">Final Price (₹, After Discount)</label>
                     <input
                       type="text"
                       value={finalPrice}
@@ -433,7 +443,7 @@ const AddProduct = () => {
                   </div>
                   <div>
                     <h4 className="text-md font-semibold text-gray-700 mb-2">Uploaded Images</h4>
-                    <div className="grid grid-cols-3 gap-2">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                       {uploadedImages.map(image => (
                         <img
                           key={image.id}
@@ -445,20 +455,20 @@ const AddProduct = () => {
                     </div>
                   </div>
                 </div>
-                <div className="md:col-span-2 flex justify-end gap-4 mt-6">
+                <div className="form-buttons sm:col-span-2 flex justify-end gap-4 mt-6">
                   <button
                     type="button"
                     onClick={() => {
                       resetForm();
                       setIsFormOpen(false);
                     }}
-                    className="bg-gray-300 text-gray-700 px-4 py-2 rounded-md hover:bg-gray-400 transition"
+                    className="btn btn-secondary bg-gray-300 text-gray-700 hover:bg-gray-400 transition"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
-                    className="bg-teal-500 text-white px-4 py-2 rounded-md hover:bg-teal-600 transition"
+                    className="btn btn-primary bg-teal-500 text-white hover:bg-teal-600 transition"
                   >
                     {editingProduct ? 'Update' : 'Save'}
                   </button>
@@ -467,22 +477,6 @@ const AddProduct = () => {
             </div>
           </div>
         )}
-
-        <div className="search-container">
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search products..."
-            className="search-input"
-          />
-          <button
-            onClick={handleDownloadExcel}
-            className="bg-green-500 text-white px-4 py-2 rounded-md hover:bg-green-600 transition ml-2"
-          >
-            Download Excel
-          </button>
-        </div>
 
         <div className="table-container">
           <table className="table">
@@ -504,28 +498,39 @@ const AddProduct = () => {
             <tbody>
               {filteredProducts.map(product => (
                 <tr key={product._id}>
-                  <td>{product.productName}</td>
-                  <td>{product.category}</td>
-                  <td>{product.subcategory}</td>
-                  <td>{product.mrp}</td>
-                  <td>{product.gst}</td>
-                  <td>{product.quantity}</td>
-                  <td>{product.finalPrice}</td>
-                  <td>{product.isPaidDelivery ? product.deliveryCharge : 0}</td>
-                  <td>{product.discount}</td>
-                  <td><a href={product.link} target="_blank" rel="noopener noreferrer">Link</a></td>
-                  <td>
+                  <td data-label="Product Name">{product.productName}</td>
+                  <td data-label="Category">{product.category}</td>
+                  <td data-label="Subcategory">{product.subcategory}</td>
+                  <td data-label="MRP (₹)">{product.mrp}</td>
+                  <td data-label="GST (%)">{product.gst}</td>
+                  <td data-label="Quantity">{product.quantity}</td>
+                  <td data-label="Final Price (₹)">{product.finalPrice}</td>
+                  <td data-label="Delivery Charge (₹)">{product.isPaidDelivery ? product.deliveryCharge : 0}</td>
+                  <td data-label="Discount (%)">{product.discount}</td>
+                  <td data-label="Link">
+                    <a
+                      href={product.link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-blue-500 hover:underline"
+                    >
+                      {product.link.length > 30 ? `${product.link.substring(0, 30)}...` : product.link}
+                    </a>
+                  </td>
+                  <td data-label="Actions" className="flex gap-2">
                     <button
                       onClick={() => handleEdit(product)}
-                      className="table-action-btn bg-blue-600 text-white mr-2"
+                      className="table-action-btn transparent-btn text-blue-600 hover:text-blue-700 transition"
+                      title="Edit"
                     >
-                      Edit
+                      <FaEdit size={14} />
                     </button>
                     <button
                       onClick={() => handleDelete(product._id)}
-                      className="table-action-btn bg-red-600 text-white"
+                      className="table-action-btn transparent-btn text-red-600 hover:text-red-700 transition"
+                      title="Delete"
                     >
-                      Delete
+                      <FaTrash size={14} />
                     </button>
                   </td>
                 </tr>
